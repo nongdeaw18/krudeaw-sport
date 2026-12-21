@@ -202,7 +202,7 @@ click('record',()=>{
    if(e!==epoch||state==='failed')return
    if(chunks.length){
     const blob=new Blob(chunks,{type:chunks[0].type})
-    url=URL.createObjectURL(blob);id('download').href=url;id('download').download='STRIDE.'+(blob.type.includes('mp4')?'mp4':'webm');show('download',true)
+    url=URL.createObjectURL(blob);id('download').href=url;id('download').download='krudeaw-sport.'+(blob.type.includes('mp4')?'mp4':'webm');show('download',true)
    }
    finish()
   }
