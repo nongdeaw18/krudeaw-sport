@@ -52,7 +52,7 @@ export class Steps{
   }
   return this.rate(t)
  }
- rate(t){return this.intervals.length>=4&&t-this.last<.86?60/mean(this.intervals):null}
+ rate(t){return this.intervals.length>=2&&t-this.last<.86?60/mean(this.intervals):null}
  strideCm(){return this.strides.length?mean(this.strides)*52:null}
  bounceCm(){
   if(this.hipWindow.length<4)return null
@@ -62,7 +62,7 @@ export class Steps{
   return cm<=35?cm:null
  }
  symmetry(){
-  if(this.left.length<2||this.right.length<2)return null
+  if(this.left.length<1||this.right.length<1)return null
   const l=mean(this.left),r=mean(this.right),m=Math.max(l,r)
   return m>0?Math.max(0,100-Math.abs(l-r)/m*100):null
  }
