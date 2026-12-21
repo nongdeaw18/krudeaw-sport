@@ -104,18 +104,29 @@ export class Reps{
  }
 }
 export class BallTracker{
- constructor(){this.count=0;this.lastBounce=null;this.intervals=[];this.trail=[];this.dir=0;this.lastY=null;this.maxH=0;this.peaks=[]}
+ constructor(){this.count=0;this.lastBounce=null;this.intervals=[];this.trail=[];this.dir=0;this.lastY=null;this.lastPt=null;this.maxH=0;this.peaks=[];this.speed=null;this.angle=null;this.dirText='—'}
  add(t,m,ball,h){
   const a=m.angles,pair=i=>mean([a[i],a[i+1]].filter(Number.isFinite))
   const sym=a[0]!=null&&a[1]!=null?Math.max(0,100-Math.abs(a[0]-a[1])/Math.max(a[0],a[1],1)*100):null
   const elbow=pair(0)
   let ballH=null
   if(ball){
-   const cy=ball.y+ball.h/2
+   const cx=ball.x+ball.w/2,cy=ball.y+ball.h/2
    ballH=Math.max(0,Math.min(100,(1-cy/h)*100))
    if(ballH>this.maxH)this.maxH=ballH
-   this.trail.push({x:ball.x+ball.w/2,y:cy})
+   this.trail.push({x:cx,y:cy})
    if(this.trail.length>18)this.trail.shift()
+   if(this.lastPt&&t-this.lastPt.t>=0.02){
+    const dt=t-this.lastPt.t,vx=(cx-this.lastPt.x)/dt,vy=(cy-this.lastPt.y)/dt
+    const spd=(Math.hypot(vx,vy)/Math.max(h,1))*2.2
+    this.speed=spd>0.15?spd:0
+    if(spd>0.25){
+     const deg=Math.round(Math.atan2(-vy,vx)*180/Math.PI)
+     this.angle=deg
+     this.dirText=(vy<-h*.08?'ขึ้น ':vy>h*.08?'ลง ':'')+(vx>h*.08?'ขวา →':vx<-h*.08?'ซ้าย ←':vy<-h*.08?'↑':vy>h*.08?'↓':'นิ่ง')
+    }else{this.dirText='นิ่ง'}
+   }
+   this.lastPt={x:cx,y:cy,t}
    if(this.lastY!=null){
     const dy=cy-this.lastY
     if(Math.abs(dy)>h*.018){
@@ -130,7 +141,7 @@ export class BallTracker{
    this.lastY=cy
   }
   const rate=this.intervals.length>=2&&this.lastBounce!=null&&t-this.lastBounce<4?60/mean(this.intervals):null
-  return {count:this.count,rate,primary:elbow,form:ballH,peak:this.peaks.at(-1)??null,sym,quality:ball?'จับลูกบอลแล้ว ✓':'ไม่พบลูกบอล'}
+  return {count:this.count,rate,primary:this.speed!=null?this.speed*10:elbow,speed:this.speed,ballAngle:this.angle,dirText:this.dirText,form:ballH,peak:this.angle,sym,quality:ball?'จับลูกบอลแล้ว ✓':'ไม่พบลูกบอล'}
  }
 }
 export function draw(canvas,m,style,side,ball=null,trail=null){
@@ -189,7 +200,8 @@ export function draw(canvas,m,style,side,ball=null,trail=null){
  if(ball){
   const cx=ball.x+ball.w/2,cy=ball.y+ball.h/2,r=Math.max(12*k,Math.max(ball.w,ball.h)/2)
   c.strokeStyle='#ff8c24';c.lineWidth=3*k;c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.stroke()
-  c.fillStyle='#090b10e8';c.fillRect(cx-34*k,ball.y-22*k,68*k,18*k)
-  c.fillStyle='#ff8c24';c.textAlign='center';c.font='bold '+12*k+'px Arial';c.fillText('⚽ '+Math.round(ball.score*100)+'%',cx,ball.y-9*k)
+  const lbl='🏀 '+Math.round(ball.score*100)+'%'+(ball.speed!=null?' • '+ball.speed.toFixed(1)+'m/s':'')
+  c.fillStyle='#090b10e8';c.fillRect(cx-52*k,ball.y-22*k,104*k,18*k)
+  c.fillStyle='#ff8c24';c.textAlign='center';c.font='bold '+11*k+'px Arial';c.fillText(lbl,cx,ball.y-9*k)
  }
 }

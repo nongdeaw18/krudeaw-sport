@@ -23,7 +23,7 @@ function getProfileDef(p){
  return {name:c.name,engine:c.engine,tip:'ตั้งกล้องให้นิ่ง เห็นเต็มตัวชัดเจนสำหรับ '+c.name,primaryLbl:base.primaryLbl||'ระยะก้าว',formLbl:base.formLbl||'โน้มตัว'}
 }
 const activeEngine=()=>getProfileDef(profile).engine
-let ai,ballAi,filesetRef,epoch=0,state='home',facing='environment',url,rec,style=0,steps,data,liveBuf=[],chartMetric='all',report,source,profile='run',mode,view,last,stamp=0,raf,current,currentBall=null,duration,hasCamera,currentUser='',adminUnlocked=false,pinCb=null
+let ai,ballAi,filesetRef,epoch=0,state='home',facing='environment',url,rec,style=0,steps,data,liveBuf=[],chartMetric='all',report,source,profile='run',mode,view,last,stamp=0,raf,current,currentBall=null,ballOn=false,frameIdx=0,duration,hasCamera,currentUser='',adminUnlocked=false,pinCb=null
 const ADMIN_PIN='12345'
 function requireAdmin(fn){
  if(adminUnlocked){fn();return}
@@ -96,7 +96,7 @@ async function loadBall(){
  if(!ballAi)ballAi=(async()=>{
   const {FilesetResolver,ObjectDetector}=await import('./vendor/vision.js')
   if(!filesetRef)filesetRef=await FilesetResolver.forVisionTasks('./vendor')
-  return ObjectDetector.createFromOptions(filesetRef,{baseOptions:{modelAssetPath:'./vendor/ball.tflite'},runningMode:'VIDEO',scoreThreshold:0.35,categoryAllowlist:['sports ball']})
+  return ObjectDetector.createFromOptions(filesetRef,{baseOptions:{modelAssetPath:'./vendor/ball.tflite'},runningMode:'VIDEO',maxResults:3,scoreThreshold:0.18,categoryAllowlist:['sports ball']})
  })().catch(e=>{ballAi=null;throw e})
  return ballAi
 }
@@ -125,20 +125,25 @@ function fail(message){
 async function start(file){
  reset();const e=epoch;page('session');state='loading';hasCamera=!file
  for(const x of ['results','controls','playback','download'])show(x,false)
- const isRun=activeEngine()==='run',P=getProfileDef(profile)
+ const isRun=activeEngine()==='run',isBall=activeEngine()==='ball',P=getProfileDef(profile)
+ ballOn=isBall
+ id('ballToggle').textContent=ballOn?'⚽ จับบอล: เปิด':'⚽ จับบอล: ปิด'
+ id('ballToggle').classList.toggle('on',ballOn)
  txt('mode',(profile==='run'?mode:P.name)+' • '+view)
  txt('lblCad',isRun?'ก้าว/นาที':'ครั้ง/นาที');txt('lblCount',isRun?'จำนวนก้าว':'จำนวนครั้ง')
- txt('lblStride',isRun?'ระยะก้าว (ซม.)':P.primaryLbl);txt('lean',isRun?(view==='ด้านข้าง'?'โน้มตัว':'เอียงลำตัว'):'จุดลึกสุด')
- txt('lblBounce',isRun?'เด้งตัว (ซม.)':P.formLbl);txt('lblSym','สมดุล ซ/ข')
+ txt('lblStride',isRun?'ระยะก้าว (ซม.)':isBall?'ความแรง (ม./วิ)':P.primaryLbl)
+ txt('lean',isRun?(view==='ด้านข้าง'?'โน้มตัว':'เอียงลำตัว'):isBall?'มุมลูกบอล':'จุดลึกสุด')
+ txt('lblBounce',isRun?'เด้งตัว (ซม.)':isBall?'ทิศทางบอล':P.formLbl)
+ txt('lblSym',isBall?'ความสูงบอล':'สมดุล ซ/ข')
  const tabs=[...document.querySelectorAll('#chartTabs button')]
- ;['ทั้งหมด',isRun?'ความถี่':'มุมหลัก',isRun?'ระยะก้าว':'ฟอร์ม',isRun?'เด้งตัว':'จังหวะ'].forEach((t,i)=>{if(tabs[i])tabs[i].textContent=t})
- txt('leg1',isRun?'ความถี่ก้าว':P.primaryLbl);txt('leg2',isRun?'จังหวะ/ระยะก้าว':P.formLbl);txt('leg3',isRun?'เด้งตัว':'ครั้ง/นาที')
+ ;['ทั้งหมด',isRun?'ความถี่':isBall?'ความแรง':'มุมหลัก',isRun?'ระยะก้าว':isBall?'ความสูง':'ฟอร์ม',isRun?'เด้งตัว':'จังหวะ'].forEach((t,i)=>{if(tabs[i])tabs[i].textContent=t})
+ txt('leg1',isRun?'ความถี่ก้าว':isBall?'ความแรงบอล':P.primaryLbl);txt('leg2',isRun?'จังหวะ/ระยะก้าว':isBall?'ความสูงบอล':P.formLbl);txt('leg3',isRun?'เด้งตัว':'ครั้ง/นาที')
  txt('cad','—');txt('cadZone','');txt('stepCount','0');txt('strideLen','—');txt('tilt','—');txt('bounce','—');txt('symmetry','—');txt('warning','');txt('clock','');txt('status','กำลังโหลดโมเดลวิเคราะห์…')
  id('record').className='';id('record').setAttribute('aria-label','เริ่มบันทึก');id('record').disabled=false;id('flip').disabled=false;txt('bones','ภาพ + เส้น');txt('overlay','เส้น')
  id('speed').selectedIndex=0;v.playbackRate=1
  try{
   detector=await load();if(e!==epoch)return
-  if(activeEngine()==='ball'){txt('status','กำลังโหลดโมเดลตรวจจับลูกบอล…');ballDetector=await loadBall();if(e!==epoch)return}else{ballDetector=null}
+  if(ballOn){txt('status','กำลังโหลดโมเดลตรวจจับลูกบอล…');ballDetector=await loadBall();if(e!==epoch)return}else{ballDetector=null}
   if(file){
    txt('status','กำลังเปิดวิดีโอ…');url=URL.createObjectURL(file);v.src=url
   }else{
@@ -157,14 +162,15 @@ function detect(){
  const w=v.videoWidth,h=v.videoHeight
  if(screen.width!==w||screen.height!==h){screen.width=w;screen.height=h}
  stamp=Math.max(stamp+1,Math.round(performance.now()))
- currentBall=null
- if(ballDetector){
+ frameIdx++
+ if(!ballOn){currentBall=null}
+ else if(ballDetector&&frameIdx%3===0){
   const dets=ballDetector.detectForVideo(v,stamp).detections||[]
   if(dets.length){
    const best=dets.reduce((a,b)=>((b.categories?.[0]?.score||0)>(a.categories?.[0]?.score||0)?b:a))
    const bb=best.boundingBox
-   currentBall={x:bb.originX,y:bb.originY,w:bb.width,h:bb.height,score:best.categories?.[0]?.score||0}
-  }
+   currentBall={x:bb.originX,y:bb.originY,w:bb.width,h:bb.height,score:best.categories?.[0]?.score||0,speed:steps?.speed}
+  }else{currentBall=null}
  }
  return measure(detector.detectForVideo(v,stamp).landmarks[0],w,h)
 }
@@ -175,16 +181,20 @@ function zone(r){
 }
 function display(m,rate,extra={}){
  const isRun=activeEngine()==='run',isBall=activeEngine()==='ball'
- current=m;draw(screen,m,style,view==='ด้านข้าง'||!isRun,currentBall,isBall?steps.trail:null)
+ current=m;draw(screen,m,style,view==='ด้านข้าง'||!isRun,ballOn?currentBall:null,ballOn&&isBall?steps.trail:null)
  txt('warning',m.full?'':m.hip?'เห็นร่างกายไม่ครบหรือขาถูกบัง':isRun?'ไม่พบผู้วิ่งเต็มตัว':'ไม่พบร่างกายชัดเจน')
- txt('cad',fmt(rate));txt('cadZone',extra.quality||zone(rate))
+ txt('cad',fmt(rate));txt('cadZone',ballOn&&!isBall?(currentBall?'จับลูกบอลแล้ว ✓':extra.quality||zone(rate)):(extra.quality||zone(rate)))
  txt('stepCount',extra.count??0)
  if(isRun){
-  txt('strideLen',fmt(extra.stride));txt('tilt',fmt(m.lean,'°'));txt('bounce',fmt(extra.bounce))
+  txt('strideLen',fmt(extra.stride));txt('tilt',fmt(m.lean,'°'));txt('bounce',fmt(extra.bounce));txt('symmetry',fmt(extra.sym,'%'))
+ }else if(isBall){
+  txt('strideLen',extra.speed!=null?extra.speed.toFixed(1):'—')
+  txt('tilt',fmt(extra.ballAngle,'°'))
+  txt('bounce',extra.dirText||'—')
+  txt('symmetry',fmt(extra.bounce,'%'))
  }else{
-  txt('strideLen',fmt(extra.stride,'°'));txt('tilt',fmt(extra.peak,'°'));txt('bounce',fmt(extra.bounce,isBall?'%':'°'))
+  txt('strideLen',fmt(extra.stride,'°'));txt('tilt',fmt(extra.peak,'°'));txt('bounce',fmt(extra.bounce,'°'));txt('symmetry',fmt(extra.sym,'%'))
  }
- txt('symmetry',fmt(extra.sym,'%'))
 }
 function drawLive(now){
  const cv=id('liveChart'),c=cv.getContext('2d'),W=cv.width,H=cv.height,padL=42,padR=10,padT=12,padB=18,pw=W-padL-padR,ph=H-padT-padB
@@ -250,7 +260,7 @@ function loop(){
     const rate=res?.rate,count=res?.count??steps.count
     if(state==='analyze'||state==='record')data.push({t:elapsed,lean:m.lean,angles:m.angles,rate,primary:res?.primary,form:res?.form,peak:res?.peak,sym:res?.sym,count,full:m.full})
     liveBuf.push({t:elapsed,primary:res?.primary,form:res?.form,rate})
-    display(m,rate,{count,stride:res?.primary,peak:res?.peak,bounce:res?.form,sym:res?.sym,quality:res?.quality})
+    display(m,rate,{count,stride:res?.primary,speed:res?.speed,ballAngle:res?.ballAngle,dirText:res?.dirText,peak:res?.peak,bounce:res?.form,sym:res?.sym,quality:res?.quality})
    }
    while(liveBuf.length>320||(liveBuf.length&&elapsed-liveBuf[0].t>13))liveBuf.shift()
    drawLive(elapsed)
@@ -265,6 +275,13 @@ function toggle(){
  if(current)draw(screen,current,style,view==='ด้านข้าง'||activeEngine()!=='run',currentBall,activeEngine()==='ball'?steps.trail:null)
 }
 click('bones',toggle);click('overlay',toggle)
+click('ballToggle',async()=>{
+ ballOn=!ballOn
+ id('ballToggle').textContent=ballOn?'⚽ จับบอล: เปิด':'⚽ จับบอล: ปิด'
+ id('ballToggle').classList.toggle('on',ballOn)
+ if(!ballOn){currentBall=null;return}
+ if(!ballDetector){txt('status','กำลังโหลดโมเดลตรวจจับลูกบอล…');ballDetector=await loadBall();txt('status','จัดให้เห็นเต็มตัว แล้วกดปุ่มแดงเพื่อเริ่ม')}
+})
 click('record',()=>{
  if(state==='record'){
   state='finishing';id('record').disabled=true;txt('status','กำลังสรุปผล…')
