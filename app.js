@@ -22,7 +22,19 @@ function getProfileDef(p){
  return {name:c.name,engine:c.engine,tip:'ตั้งกล้องให้นิ่ง เห็นเต็มตัวชัดเจนสำหรับ '+c.name,primaryLbl:base.primaryLbl||'ระยะก้าว',formLbl:base.formLbl||'โน้มตัว'}
 }
 const activeEngine=()=>getProfileDef(profile).engine
-let ai,epoch=0,state='home',facing='environment',url,rec,style=0,steps,data,liveBuf=[],chartMetric='all',report,source,profile='run',mode,view,last,stamp=0,raf,current,duration,hasCamera,currentUser=''
+let ai,epoch=0,state='home',facing='environment',url,rec,style=0,steps,data,liveBuf=[],chartMetric='all',report,source,profile='run',mode,view,last,stamp=0,raf,current,duration,hasCamera,currentUser='',adminUnlocked=false,pinCb=null
+const ADMIN_PIN='12345'
+function requireAdmin(fn){
+ if(adminUnlocked){fn();return}
+ pinCb=fn;id('pinInput').value='';txt('pinErr','');show('pinModal',true);id('pinInput').focus()
+}
+click('pinCancel',()=>{pinCb=null;show('pinModal',false)})
+function checkPin(){
+ if(id('pinInput').value===ADMIN_PIN){adminUnlocked=true;show('pinModal',false);const f=pinCb;pinCb=null;if(f)f()}
+ else{txt('pinErr','รหัสผ่านไม่ถูกต้อง');id('pinInput').select()}
+}
+click('pinOk',checkPin)
+id('pinInput').onkeydown=e=>{if(e.key==='Enter')checkPin()}
 const userKey='stride.user.v1'
 function page(s){
  for(const x of ['login','home','session','history'])show(x,x===s)
@@ -38,7 +50,7 @@ function renderCustomProfiles(){
   const b=document.createElement('button');b.dataset.p=c.id;b.dataset.custom='1'
   b.textContent=c.icon+' '+c.name
   const del=document.createElement('span');del.className='prof-del';del.textContent='×';del.title='ลบโปรไฟล์'
-  del.onclick=ev=>{ev.stopPropagation();saveCustomProfiles(loadCustomProfiles().filter(x=>x.id!==c.id));if(profile===c.id)profile='run';renderCustomProfiles();setup()}
+  del.onclick=ev=>{ev.stopPropagation();requireAdmin(()=>{saveCustomProfiles(loadCustomProfiles().filter(x=>x.id!==c.id));if(profile===c.id)profile='run';renderCustomProfiles();setup()})}
   b.append(del);box.append(b)
   const opt=document.createElement('option');opt.value=c.name;opt.textContent=c.name;opt.dataset.custom='1';sel.append(opt)
  }
@@ -57,7 +69,7 @@ function setup(){
  const P=getProfileDef(profile)
  txt('tip',profile!=='run'?P.tip:mode==='สนามจริง'?'ตั้งกล้องนิ่ง ให้เห็นเต็มตัวตลอดช่วงที่วิ่งผ่าน':view==='ด้านข้าง'?'ตั้งกล้องระดับสะโพก ให้เห็นศีรษะถึงเท้า':'ตั้งกล้องตรงกลาง ให้เห็นไหล่และเท้าทั้งสองข้าง')
 }
-click('addProfBtn',()=>{show('customProfBox',id('customProfBox').hidden);id('cpName').focus()})
+click('addProfBtn',()=>requireAdmin(()=>{show('customProfBox',id('customProfBox').hidden);if(!id('customProfBox').hidden)id('cpName').focus()}))
 click('cpCancel',()=>show('customProfBox',false))
 click('cpSave',()=>{
  const name=id('cpName').value.trim();if(!name){id('cpName').focus();return}
@@ -411,7 +423,7 @@ click('historyCsv',()=>{
  if(!mergedRecords.length)return
  downloadCsv('stride-history-summary.csv',[SUMMARY_HEADERS,...mergedRecords.map(summaryRow)])
 })
-click('menu',async()=>{
+click('menu',()=>requireAdmin(async()=>{
  page('history');renderFbStatus();txt('compare','')
  const local=history()
  mergedRecords=local
@@ -426,7 +438,7 @@ click('menu',async()=>{
    }
   }catch(err){console.error(err)}
  }
-})
+}))
 function renderRows(records){
  txt('rows',records.length?'':'ยังไม่มีรายการ');txt('compare','')
  records.forEach((r,i)=>{
@@ -490,7 +502,7 @@ function enterUser(name){
 }
 click('loginBtn',()=>enterUser(id('loginName').value))
 id('loginName').onkeydown=e=>{if(e.key==='Enter')enterUser(id('loginName').value)}
-click('userBadge',()=>{reset();currentUser='';localStorage.removeItem(userKey);id('loginName').value='';page('login');renderLeaderboard()})
+click('userBadge',()=>{reset();currentUser='';adminUnlocked=false;localStorage.removeItem(userKey);id('loginName').value='';page('login');renderLeaderboard()})
 id('lbFilter').onchange=renderLeaderboard
 currentUser=localStorage.getItem(userKey)||''
 if(currentUser){txt('userBadge','👤 '+currentUser+' • เปลี่ยน');page('home')}else{page('login');renderLeaderboard()}
