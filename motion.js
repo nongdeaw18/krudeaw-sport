@@ -141,7 +141,7 @@ export class BallTracker{
    this.lastY=cy
   }
   const rate=this.intervals.length>=2&&this.lastBounce!=null&&t-this.lastBounce<4?60/mean(this.intervals):null
-  return {count:this.count,rate,primary:this.speed!=null?this.speed*10:elbow,speed:this.speed,ballAngle:this.angle,dirText:this.dirText,form:ballH,peak:this.angle,sym,quality:ball?'จับลูกบอลแล้ว ✓':'ไม่พบลูกบอล'}
+  return {count:this.count,rate,primary:elbow,speed:this.speed,ballAngle:this.angle,dirText:this.dirText,form:ballH,peak:this.angle,sym,quality:ball?'จับลูกบอลแล้ว ✓':'ไม่พบลูกบอล'}
  }
 }
 export function draw(canvas,m,style,side,ball=null,trail=null){

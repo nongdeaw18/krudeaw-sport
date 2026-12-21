@@ -88,7 +88,8 @@ async function load(){
  if(!ai)ai=(async()=>{
   const {FilesetResolver,PoseLandmarker}=await import('./vendor/vision.js')
   filesetRef=await FilesetResolver.forVisionTasks('./vendor')
-  return PoseLandmarker.createFromOptions(filesetRef,{baseOptions:{modelAssetPath:'./vendor/pose.task'},runningMode:'VIDEO',numPoses:1})
+  try{return await PoseLandmarker.createFromOptions(filesetRef,{baseOptions:{modelAssetPath:'./vendor/pose.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1})}
+  catch{return PoseLandmarker.createFromOptions(filesetRef,{baseOptions:{modelAssetPath:'./vendor/pose.task'},runningMode:'VIDEO',numPoses:1})}
  })().catch(e=>{ai=null;throw e})
  return ai
 }
@@ -131,13 +132,13 @@ async function start(file){
  id('ballToggle').classList.toggle('on',ballOn)
  txt('mode',(profile==='run'?mode:P.name)+' • '+view)
  txt('lblCad',isRun?'ก้าว/นาที':'ครั้ง/นาที');txt('lblCount',isRun?'จำนวนก้าว':'จำนวนครั้ง')
- txt('lblStride',isRun?'ระยะก้าว (ซม.)':isBall?'ความแรง (ม./วิ)':P.primaryLbl)
- txt('lean',isRun?(view==='ด้านข้าง'?'โน้มตัว':'เอียงลำตัว'):isBall?'มุมลูกบอล':'จุดลึกสุด')
- txt('lblBounce',isRun?'เด้งตัว (ซม.)':isBall?'ทิศทางบอล':P.formLbl)
- txt('lblSym',isBall?'ความสูงบอล':'สมดุล ซ/ข')
+ txt('lblStride',isRun?'ระยะก้าว (ซม.)':isBall?'มุมศอก':P.primaryLbl)
+ txt('lean',isRun?(view==='ด้านข้าง'?'โน้มตัว':'เอียงลำตัว'):isBall?'ความแรง (ม./วิ)':'จุดลึกสุด')
+ txt('lblBounce',isRun?'เด้งตัว (ซม.)':isBall?'มุม / ทิศบอล':P.formLbl)
+ txt('lblSym','สมดุล ซ/ข')
  const tabs=[...document.querySelectorAll('#chartTabs button')]
- ;['ทั้งหมด',isRun?'ความถี่':isBall?'ความแรง':'มุมหลัก',isRun?'ระยะก้าว':isBall?'ความสูง':'ฟอร์ม',isRun?'เด้งตัว':'จังหวะ'].forEach((t,i)=>{if(tabs[i])tabs[i].textContent=t})
- txt('leg1',isRun?'ความถี่ก้าว':isBall?'ความแรงบอล':P.primaryLbl);txt('leg2',isRun?'จังหวะ/ระยะก้าว':isBall?'ความสูงบอล':P.formLbl);txt('leg3',isRun?'เด้งตัว':'ครั้ง/นาที')
+ ;['ทั้งหมด',isRun?'ความถี่':'มุมหลัก',isRun?'ระยะก้าว':isBall?'ความสูง':'ฟอร์ม',isRun?'เด้งตัว':'จังหวะ'].forEach((t,i)=>{if(tabs[i])tabs[i].textContent=t})
+ txt('leg1',isRun?'ความถี่ก้าว':P.primaryLbl);txt('leg2',isRun?'จังหวะ/ระยะก้าว':isBall?'ความสูงบอล':P.formLbl);txt('leg3',isRun?'เด้งตัว':'ครั้ง/นาที')
  txt('cad','—');txt('cadZone','');txt('stepCount','0');txt('strideLen','—');txt('tilt','—');txt('bounce','—');txt('symmetry','—');txt('warning','');txt('clock','');txt('status','กำลังโหลดโมเดลวิเคราะห์…')
  id('record').className='';id('record').setAttribute('aria-label','เริ่มบันทึก');id('record').disabled=false;id('flip').disabled=false;txt('bones','ภาพ + เส้น');txt('overlay','เส้น')
  id('speed').selectedIndex=0;v.playbackRate=1
@@ -148,7 +149,7 @@ async function start(file){
    txt('status','กำลังเปิดวิดีโอ…');url=URL.createObjectURL(file);v.src=url
   }else{
    txt('status','กรุณาอนุญาตให้ใช้กล้อง')
-   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:false})
+   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:640},height:{ideal:480}},audio:false})
    if(e!==epoch){stream.getTracks().forEach(t=>t.stop());return}
    v.srcObject=stream
   }
@@ -164,7 +165,7 @@ function detect(){
  stamp=Math.max(stamp+1,Math.round(performance.now()))
  frameIdx++
  if(!ballOn){currentBall=null}
- else if(ballDetector&&frameIdx%3===0){
+ else if(ballDetector&&frameIdx%5===0){
   const dets=ballDetector.detectForVideo(v,stamp).detections||[]
   if(dets.length){
    const best=dets.reduce((a,b)=>((b.categories?.[0]?.score||0)>(a.categories?.[0]?.score||0)?b:a))
@@ -188,10 +189,10 @@ function display(m,rate,extra={}){
  if(isRun){
   txt('strideLen',fmt(extra.stride));txt('tilt',fmt(m.lean,'°'));txt('bounce',fmt(extra.bounce));txt('symmetry',fmt(extra.sym,'%'))
  }else if(isBall){
-  txt('strideLen',extra.speed!=null?extra.speed.toFixed(1):'—')
-  txt('tilt',fmt(extra.ballAngle,'°'))
-  txt('bounce',extra.dirText||'—')
-  txt('symmetry',fmt(extra.bounce,'%'))
+  txt('strideLen',fmt(extra.stride,'°'))
+  txt('tilt',extra.speed!=null?extra.speed.toFixed(1):'—')
+  txt('bounce',extra.ballAngle!=null?(extra.ballAngle+'° '+extra.dirText):'—')
+  txt('symmetry',fmt(extra.sym,'%'))
  }else{
   txt('strideLen',fmt(extra.stride,'°'));txt('tilt',fmt(extra.peak,'°'));txt('bounce',fmt(extra.bounce,'°'));txt('symmetry',fmt(extra.sym,'%'))
  }
