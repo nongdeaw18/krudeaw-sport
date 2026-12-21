@@ -73,7 +73,7 @@ click('addProfBtn',()=>requireAdmin(()=>{show('customProfBox',id('customProfBox'
 click('cpCancel',()=>show('customProfBox',false))
 click('cpSave',()=>{
  const name=id('cpName').value.trim();if(!name){id('cpName').focus();return}
- const newProf={id:'custom_'+Date.now(),name,icon:id('cpIcon').value,engine:id('cpMode').value}
+ const newProf={id:'custom_'+Date.now(),name,icon:'🏅',engine:'squat'}
  saveCustomProfiles([...loadCustomProfiles(),newProf])
  id('cpName').value='';show('customProfBox',false)
  renderCustomProfiles()
