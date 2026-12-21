@@ -103,7 +103,37 @@ export class Reps{
   this.minAng=180
  }
 }
-export function draw(canvas,m,style,side){
+export class BallTracker{
+ constructor(){this.count=0;this.lastBounce=null;this.intervals=[];this.trail=[];this.dir=0;this.lastY=null;this.maxH=0;this.peaks=[]}
+ add(t,m,ball,h){
+  const a=m.angles,pair=i=>mean([a[i],a[i+1]].filter(Number.isFinite))
+  const sym=a[0]!=null&&a[1]!=null?Math.max(0,100-Math.abs(a[0]-a[1])/Math.max(a[0],a[1],1)*100):null
+  const elbow=pair(0)
+  let ballH=null
+  if(ball){
+   const cy=ball.y+ball.h/2
+   ballH=Math.max(0,Math.min(100,(1-cy/h)*100))
+   if(ballH>this.maxH)this.maxH=ballH
+   this.trail.push({x:ball.x+ball.w/2,y:cy})
+   if(this.trail.length>18)this.trail.shift()
+   if(this.lastY!=null){
+    const dy=cy-this.lastY
+    if(Math.abs(dy)>h*.018){
+     const d=Math.sign(dy)
+     if(this.dir>0&&d<0&&(this.lastBounce==null||t-this.lastBounce>.25)){
+      if(this.lastBounce!=null&&t-this.lastBounce<=4){this.intervals.push(t-this.lastBounce);this.intervals=this.intervals.slice(-8)}
+      this.lastBounce=t;this.count++;if(elbow!=null)this.peaks.push(elbow)
+     }
+     this.dir=d
+    }
+   }
+   this.lastY=cy
+  }
+  const rate=this.intervals.length>=2&&this.lastBounce!=null&&t-this.lastBounce<4?60/mean(this.intervals):null
+  return {count:this.count,rate,primary:elbow,form:ballH,peak:this.peaks.at(-1)??null,sym,quality:ball?'จับลูกบอลแล้ว ✓':'ไม่พบลูกบอล'}
+ }
+}
+export function draw(canvas,m,style,side,ball=null,trail=null){
  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height
  c.clearRect(0,0,w,h)
  if(style===2)return
@@ -151,4 +181,15 @@ export function draw(canvas,m,style,side){
   label(p[25+i],angles[4+i],colors[i],p[25+i]?.x<hip?.x?-1:1)
  }
  label(hip,lean,'white',-1)
+ if(trail&&trail.length>1){
+  c.strokeStyle='#ff8c24aa';c.lineWidth=3*k;c.beginPath()
+  trail.forEach((pt,idx)=>c[idx?'lineTo':'moveTo'](pt.x,pt.y))
+  c.stroke()
+ }
+ if(ball){
+  const cx=ball.x+ball.w/2,cy=ball.y+ball.h/2,r=Math.max(12*k,Math.max(ball.w,ball.h)/2)
+  c.strokeStyle='#ff8c24';c.lineWidth=3*k;c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.stroke()
+  c.fillStyle='#090b10e8';c.fillRect(cx-34*k,ball.y-22*k,68*k,18*k)
+  c.fillStyle='#ff8c24';c.textAlign='center';c.font='bold '+12*k+'px Arial';c.fillText('⚽ '+Math.round(ball.score*100)+'%',cx,ball.y-9*k)
+ }
 }

@@ -1,4 +1,4 @@
-import {measure,draw,Steps,Reps,joints,mean} from './motion.js'
+import {measure,draw,Steps,Reps,BallTracker,joints,mean} from './motion.js'
 import {getFirebaseConfig,setFirebaseConfig,clearFirebaseConfig,saveSessionToCloud,fetchCloudSessions} from './firebase.js'
 const $=s=>document.querySelector(s),id=s=>$('#'+s),v=$('video'),screen=id('screen')
 const show=(s,b)=>id(s).hidden=!b,txt=(s,x)=>id(s).textContent=x,click=(s,f)=>id(s).onclick=f
@@ -9,7 +9,8 @@ const PROFILES={
  squat:{name:'สควอท',engine:'squat',tip:'ตั้งกล้องด้านข้างระดับสะโพก ให้เห็นศีรษะถึงเท้า ย่อเข่าให้สะโพกต่ำกว่าหรือระดับเข่า',primaryLbl:'มุมเข่า',formLbl:'โน้มตัว'},
  pushup:{name:'วิดพื้น',engine:'pushup',tip:'ตั้งกล้องด้านข้างระดับพื้น ให้เห็นศีรษะถึงปลายเท้า รักษาลำตัวตรงขณะงอศอก',primaryLbl:'มุมศอก',formLbl:'ลำตัวตรง'},
  situp:{name:'ซิทอัพ',engine:'situp',tip:'ตั้งกล้องด้านข้างระดับพื้น ให้เห็นศีรษะ สะโพก และเข่าชัดเจน',primaryLbl:'มุมสะโพก',formLbl:'มุมเข่า'},
- pullup:{name:'ดึงข้อ',engine:'pullup',tip:'ตั้งกล้องด้านหน้าหรือด้านหลัง ให้เห็นบาร์ ศีรษะ ไหล่ และข้อศอกชัดเจน',primaryLbl:'มุมศอก',formLbl:'โน้มตัว'}
+ pullup:{name:'ดึงข้อ',engine:'pullup',tip:'ตั้งกล้องด้านหน้าหรือด้านหลัง ให้เห็นบาร์ ศีรษะ ไหล่ และข้อศอกชัดเจน',primaryLbl:'มุมศอก',formLbl:'โน้มตัว'},
+ ball:{name:'บาส / บอล',engine:'ball',tip:'ตั้งกล้องให้เห็นทั้งผู้เล่นและลูกบาส/ลูกบอลชัดเจน ระบบจะจับทั้งท่าทางและลูกบอลพร้อมกัน',primaryLbl:'มุมศอก',formLbl:'ความสูงบอล'}
 }
 const profKey='stride.profiles.v1'
 function loadCustomProfiles(){try{return JSON.parse(localStorage.getItem(profKey)||'[]')}catch{return []}}
@@ -22,7 +23,7 @@ function getProfileDef(p){
  return {name:c.name,engine:c.engine,tip:'ตั้งกล้องให้นิ่ง เห็นเต็มตัวชัดเจนสำหรับ '+c.name,primaryLbl:base.primaryLbl||'ระยะก้าว',formLbl:base.formLbl||'โน้มตัว'}
 }
 const activeEngine=()=>getProfileDef(profile).engine
-let ai,epoch=0,state='home',facing='environment',url,rec,style=0,steps,data,liveBuf=[],chartMetric='all',report,source,profile='run',mode,view,last,stamp=0,raf,current,duration,hasCamera,currentUser='',adminUnlocked=false,pinCb=null
+let ai,ballAi,filesetRef,epoch=0,state='home',facing='environment',url,rec,style=0,steps,data,liveBuf=[],chartMetric='all',report,source,profile='run',mode,view,last,stamp=0,raf,current,currentBall=null,duration,hasCamera,currentUser='',adminUnlocked=false,pinCb=null
 const ADMIN_PIN='12345'
 function requireAdmin(fn){
  if(adminUnlocked){fn();return}
@@ -86,17 +87,27 @@ renderCustomProfiles();setup()
 async function load(){
  if(!ai)ai=(async()=>{
   const {FilesetResolver,PoseLandmarker}=await import('./vendor/vision.js')
-  return PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks('./vendor'),{baseOptions:{modelAssetPath:'./vendor/pose.task'},runningMode:'VIDEO',numPoses:1})
+  filesetRef=await FilesetResolver.forVisionTasks('./vendor')
+  return PoseLandmarker.createFromOptions(filesetRef,{baseOptions:{modelAssetPath:'./vendor/pose.task'},runningMode:'VIDEO',numPoses:1})
  })().catch(e=>{ai=null;throw e})
  return ai
 }
-let detector
+async function loadBall(){
+ if(!ballAi)ballAi=(async()=>{
+  const {FilesetResolver,ObjectDetector}=await import('./vendor/vision.js')
+  if(!filesetRef)filesetRef=await FilesetResolver.forVisionTasks('./vendor')
+  return ObjectDetector.createFromOptions(filesetRef,{baseOptions:{modelAssetPath:'./vendor/ball.tflite'},runningMode:'VIDEO',scoreThreshold:0.35,categoryAllowlist:['sports ball']})
+ })().catch(e=>{ballAi=null;throw e})
+ return ballAi
+}
+let detector,ballDetector
 function stopCamera(){v.srcObject?.getTracks().forEach(x=>x.stop());v.srcObject=null}
+function makeTracker(){const e=activeEngine();return e==='run'?new Steps():e==='ball'?new BallTracker():new Reps(e)}
 function reset(){
  epoch++;cancelAnimationFrame(raf);state='home';v.pause()
  if(rec?.state==='recording')rec.stop()
  stopCamera();v.removeAttribute('src');v.load();if(url)URL.revokeObjectURL(url);url=null
- screen.width=1;data=[];liveBuf=[];current=null;style=0;duration=0;last=-1;steps=activeEngine()==='run'?new Steps():new Reps(activeEngine());clearLive()
+ screen.width=1;data=[];liveBuf=[];current=null;currentBall=null;style=0;duration=0;last=-1;steps=makeTracker();clearLive()
 }
 function clearLive(){const c=id('liveChart').getContext('2d');c.clearRect(0,0,600,150)}
 for(const b of document.querySelectorAll('#chartTabs button'))b.onclick=()=>{
@@ -127,6 +138,7 @@ async function start(file){
  id('speed').selectedIndex=0;v.playbackRate=1
  try{
   detector=await load();if(e!==epoch)return
+  if(activeEngine()==='ball'){txt('status','กำลังโหลดโมเดลตรวจจับลูกบอล…');ballDetector=await loadBall();if(e!==epoch)return}else{ballDetector=null}
   if(file){
    txt('status','กำลังเปิดวิดีโอ…');url=URL.createObjectURL(file);v.src=url
   }else{
@@ -145,6 +157,15 @@ function detect(){
  const w=v.videoWidth,h=v.videoHeight
  if(screen.width!==w||screen.height!==h){screen.width=w;screen.height=h}
  stamp=Math.max(stamp+1,Math.round(performance.now()))
+ currentBall=null
+ if(ballDetector){
+  const dets=ballDetector.detectForVideo(v,stamp).detections||[]
+  if(dets.length){
+   const best=dets.reduce((a,b)=>((b.categories?.[0]?.score||0)>(a.categories?.[0]?.score||0)?b:a))
+   const bb=best.boundingBox
+   currentBall={x:bb.originX,y:bb.originY,w:bb.width,h:bb.height,score:best.categories?.[0]?.score||0}
+  }
+ }
  return measure(detector.detectForVideo(v,stamp).landmarks[0],w,h)
 }
 function zone(r){
@@ -153,15 +174,15 @@ function zone(r){
  return r<150?'เบา':r<170?'ปานกลาง':r<=185?'ดีเยี่ยม':'เร็วมาก'
 }
 function display(m,rate,extra={}){
- const isRun=activeEngine()==='run'
- current=m;draw(screen,m,style,view==='ด้านข้าง'||!isRun)
+ const isRun=activeEngine()==='run',isBall=activeEngine()==='ball'
+ current=m;draw(screen,m,style,view==='ด้านข้าง'||!isRun,currentBall,isBall?steps.trail:null)
  txt('warning',m.full?'':m.hip?'เห็นร่างกายไม่ครบหรือขาถูกบัง':isRun?'ไม่พบผู้วิ่งเต็มตัว':'ไม่พบร่างกายชัดเจน')
  txt('cad',fmt(rate));txt('cadZone',extra.quality||zone(rate))
  txt('stepCount',extra.count??0)
  if(isRun){
   txt('strideLen',fmt(extra.stride));txt('tilt',fmt(m.lean,'°'));txt('bounce',fmt(extra.bounce))
  }else{
-  txt('strideLen',fmt(extra.stride,'°'));txt('tilt',fmt(extra.peak,'°'));txt('bounce',fmt(extra.bounce,'°'))
+  txt('strideLen',fmt(extra.stride,'°'));txt('tilt',fmt(extra.peak,'°'));txt('bounce',fmt(extra.bounce,isBall?'%':'°'))
  }
  txt('symmetry',fmt(extra.sym,'%'))
 }
@@ -225,7 +246,7 @@ function loop(){
     liveBuf.push({t:elapsed,rate,stride,swing,bounce,lean:m.lean})
     display(m,rate,{count,stride,bounce,sym})
    }else{
-    const res=state==='review'?ref:steps.add(elapsed,m)
+    const res=state==='review'?ref:(activeEngine()==='ball'?steps.add(elapsed,m,currentBall,v.videoHeight):steps.add(elapsed,m))
     const rate=res?.rate,count=res?.count??steps.count
     if(state==='analyze'||state==='record')data.push({t:elapsed,lean:m.lean,angles:m.angles,rate,primary:res?.primary,form:res?.form,peak:res?.peak,sym:res?.sym,count,full:m.full})
     liveBuf.push({t:elapsed,primary:res?.primary,form:res?.form,rate})
@@ -241,7 +262,7 @@ function loop(){
 }
 function toggle(){
  style=(style+1)%3;txt('bones',['ภาพ + เส้น','เฉพาะเส้น','ภาพจริง'][style]);txt('overlay',['เส้น','โครง','ภาพ'][style])
- if(current)draw(screen,current,style,view==='ด้านข้าง')
+ if(current)draw(screen,current,style,view==='ด้านข้าง'||activeEngine()!=='run',currentBall,activeEngine()==='ball'?steps.trail:null)
 }
 click('bones',toggle);click('overlay',toggle)
 click('record',()=>{
@@ -265,7 +286,7 @@ click('record',()=>{
   }
   rec.start(1000)
  }catch{rec=null}
- origin=v.currentTime;steps=activeEngine()==='run'?new Steps():new Reps(activeEngine());liveBuf=[];clearLive();state='record';id('flip').disabled=true;id('record').className='stop';id('record').setAttribute('aria-label','หยุดบันทึก')
+ origin=v.currentTime;steps=makeTracker();liveBuf=[];clearLive();state='record';id('flip').disabled=true;id('record').className='stop';id('record').setAttribute('aria-label','หยุดบันทึก')
  txt('status',rec?'กำลังบันทึก • กดอีกครั้งเพื่อหยุด':'เครื่องนี้บันทึกเฉพาะข้อมูล ไม่มีวิดีโอย้อนหลัง')
 })
 v.onended=()=>{if(state==='analyze')finish();else if(state==='review')txt('play','▶ เล่น')}
