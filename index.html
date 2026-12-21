@@ -1,0 +1,70 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c0e10"><title>ครูเดียวสปอร์ต • วิเคราะห์การออกกำลังกาย</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<g id="runner" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2" fill="none"><circle cx="25" cy="6" r="2" fill="currentColor"/><path d="M9 17l6-7 8 3-6 10 10 4-2 10M22 14l6 5 8-5M17 23l-6 7H3"/></g></defs></svg>
+<main>
+<header><b><svg viewBox="0 0 48 38"><path fill="#c2ff2e" d="M2 9L47 2 32 26l2-10L0 36 20 13Z"/></svg>ครูเดียวสปอร์ต</b><div class="hright"><button id="userBadge" hidden></button><button id="menu" aria-label="ประวัติและวิธีใช้">☰</button></div></header>
+<section id="login">
+<h1>เข้าสู่ระบบ</h1>
+<p>ใส่ชื่อของคุณเพื่อเริ่มบันทึกสถิติและจัดอันดับ</p>
+<div class="login-box"><input id="loginName" type="text" placeholder="พิมพ์ชื่อของคุณ เช่น ต้น, มิน..." maxlength="32" autocomplete="name"><button class="primary" id="loginBtn">เข้าใช้งาน</button></div>
+<div id="lbBox">
+<div class="lb-head"><h2>🏆 Leaderboard</h2><select id="lbFilter" aria-label="กรองโปรไฟล์"><option value="all">ทุกโปรไฟล์</option><option value="วิ่ง">วิ่ง</option><option value="สควอท">สควอท</option><option value="วิดพื้น">วิดพื้น</option><option value="ซิทอัพ">ซิทอัพ</option><option value="ดึงข้อ">ดึงข้อ</option></select></div>
+<div id="lbRows"></div>
+</div>
+</section>
+<section id="home" hidden>
+<h1>ตั้งค่าการฝึก</h1>
+<div class="tabs"><button class="on">กล้องสด</button><button>วิดีโอ</button></div>
+<h2>โปรไฟล์</h2>
+<div class="profiles">
+<button class="on" data-p="run">🏃 วิ่ง</button>
+<button data-p="squat">🦵 สควอท</button>
+<button data-p="pushup">💪 วิดพื้น</button>
+<button data-p="situp">🧘 ซิทอัพ</button>
+<button data-p="pullup">🏋️ ดึงข้อ</button>
+</div>
+<div id="runModes">
+<h2>รูปแบบการวิ่ง</h2>
+<div class="modes">
+<button class="on"><svg viewBox="0 0 54 46"><use href="#runner"/><path d="M2 42H44L50 9H39"/></svg>ลู่วิ่ง</button>
+<button><svg viewBox="0 0 54 46"><rect x="2" y="6" width="50" height="34" rx="17"/><rect x="7" y="11" width="40" height="24" rx="12"/><rect x="12" y="16" width="30" height="14" rx="7"/></svg>สนามจริง</button>
+<button><svg viewBox="0 0 54 46"><use href="#runner" x="9"/><path d="M3 13h10M1 19h8M6 42h38"/></svg>วิ่งอยู่กับที่</button>
+</div>
+</div>
+<h2>มุมกล้อง</h2>
+<div class="views"><button class="on"><svg viewBox="0 0 40 40"><use href="#runner"/></svg>ด้านข้าง</button>
+<button><svg viewBox="0 0 40 40"><circle cx="20" cy="5" r="4"/><path d="M12 12Q20 7 28 12L34 23 30 25 25 17 26 37H22L20 24 18 37H14L15 17 10 25 6 23Z"/></svg>ด้านหน้า</button>
+<button><svg viewBox="0 0 40 40"><circle cx="20" cy="5" r="4"/><path d="M11 11Q20 8 29 11L31 26H28L25 15 26 37H22L20 23 18 37H14L15 15 12 26H9Z"/><path stroke="#666" d="M20 11v9M15 21h10"/></svg>ด้านหลัง</button></div>
+<p id="tip"></p>
+<button class="primary" id="open"><svg viewBox="0 0 32 24"><rect x="1" y="3" width="21" height="18" rx="4"/><path d="M23 8L31 3V21L23 16Z"/></svg><span>เปิดกล้อง</span></button>
+<input type="file" accept="video/*" hidden id="file">
+</section>
+<section id="session" hidden>
+<div class="line"><button id="back">‹ กลับ</button><small id="mode"></small><button id="expand" aria-label="ขยายภาพ">⛶</button></div>
+<div id="stage"><video playsinline muted></video><canvas id="screen"></canvas><span id="clock"></span><span id="warning"></span></div>
+<div id="panel">
+<div class="stats">
+<div><strong id="cad">—</strong><span id="lblCad">ก้าว/นาที</span><small id="cadZone"></small></div>
+<div><strong id="stepCount">0</strong><span id="lblCount">จำนวนก้าว</span></div>
+<div><strong id="strideLen">—</strong><span id="lblStride">ระยะก้าว (ซม.)</span></div>
+<div><strong id="tilt">—</strong><span id="lean">โน้มตัว</span></div>
+<div><strong id="bounce">—</strong><span id="lblBounce">เด้งตัว (ซม.)</span></div>
+<div><strong id="symmetry">—</strong><span id="lblSym">สมดุล ซ/ข</span></div>
+</div>
+<div id="liveBox">
+<div class="chart-head"><span>กราฟเรียลไทม์</span><div class="chart-tabs" id="chartTabs"><button class="on" data-m="all">ทั้งหมด</button><button data-m="cad">ความถี่</button><button data-m="stride">ระยะก้าว</button><button data-m="bounce">เด้งตัว</button></div></div>
+<canvas id="liveChart" width="600" height="150"></canvas>
+<div class="legend" id="chartLegend"><span><i style="background:#c2ff2e"></i><em id="leg1">ความถี่ก้าว</em></span><span><i style="background:#28e6ff"></i><em id="leg2">จังหวะ/ระยะก้าว</em></span><span><i style="background:#ffb84d"></i><em id="leg3">เด้งตัว</em></span></div>
+</div>
+<div class="line" id="controls"><button id="bones">ภาพ + เส้น</button><button id="record" aria-label="เริ่มบันทึก"></button><button id="flip">สลับกล้อง</button></div>
+<div id="playback" hidden><input id="seek" type="range" min="0" step="0.001" value="0" aria-label="เลื่อนวิดีโอ"><div class="line"><button id="prev">│◀</button><button id="play">▶ เล่น</button><button id="next">▶│</button><select id="speed"><option>1x</option><option>0.5x</option><option>0.25x</option></select><button id="overlay">เส้น</button></div></div>
+<p id="status" role="status"></p>
+</div>
+<div id="results" hidden><h1 id="resTitle">สรุปผลการฝึก</h1><div id="summary"></div><div id="resCards" class="stats"></div><div id="resGraphs"></div><canvas id="graph" width="720" height="210" hidden></canvas><div id="angles"></div><p>ค่าเฉลี่ยจากภาพ 2 มิติ เฉพาะจุดที่เห็นชัด</p><button class="primary" id="save">บันทึกผล (เครื่อง + Firebase)</button><p id="cloudNote"></p><div class="line"><button id="csv">ส่งออก CSV (ค่าเฉลี่ย)</button><button id="rawCsv">CSV รายเฟรม</button><a id="download" download>เก็บวิดีโอ</a></div></div>
+</section>
+<section id="history" hidden><button id="return">‹ ตั้งค่าการวิ่ง</button><h1>ประวัติการฝึก</h1><p>เก็บผลในเบราว์เซอร์และ Firebase (เมื่อตั้งค่า) เลือก 2 ครั้งเพื่อเปรียบเทียบ</p><div class="line"><button id="historyCsv">ส่งออกประวัติทั้งหมด (CSV ค่าเฉลี่ย)</button></div><div id="rows"></div><div id="compare"></div>
+<details id="fbBox"><summary>ตั้งค่า Firebase (Firestore)</summary><p id="fbStatus"></p><textarea id="fbInput" rows="5" placeholder='วาง firebaseConfig JSON เช่น {"apiKey":"...","projectId":"...","appId":"..."}'></textarea><div class="line"><button id="fbSave">บันทึก Firebase</button><button id="fbClear">ล้างค่า</button></div></details>
+<h2>วิธีใช้งาน</h2><p>ตั้งกล้องนิ่งระดับสะโพก ให้เห็นคนเดียวเต็มตัวตั้งแต่ศีรษะถึงเท้า ถ่ายด้านข้างเพื่อดูมุมงอข้อ หรือถ่ายด้านหน้าและหลังเพื่อดูการเอียงซ้ายขวา กดปุ่มแดงเพื่อเริ่มและหยุดบันทึก</p><p>สีฟ้า = ซ้าย • เขียว = ขวาของผู้วิ่ง<br>แตะปุ่มภาพเพื่อสลับเส้นโครงกระดูก ปุ่ม ⛶ ขยายหน้าจอ แล้วหมุนมือถือได้</p><p>วิเคราะห์ในเครื่อง ค่าทั้งหมดเป็นค่าประมาณ ใช้ติดตามการฝึกเท่านั้น</p></section>
+</main><script type="module" src="app.js"></script></body></html>
