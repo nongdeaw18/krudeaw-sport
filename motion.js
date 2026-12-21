@@ -8,13 +8,14 @@ export function angle(a,b,c){
  return Math.atan2(Math.abs(x*v-y*u),x*u+y*v)*180/Math.PI
 }
 export function measure(raw,w,h){
- const p=(raw||[]).map(({x,y,visibility})=>visibility>=.55&&x>0&&x<1&&y>0&&y<1?{x:x*w,y:y*h}:null)
+ const p=(raw||[]).map(({x,y,visibility})=>visibility>=.4&&x>=0&&x<=1&&y>=0&&y<=1?{x:x*w,y:y*h}:null)
  const mid=i=>p[i]&&p[i+1]?{x:(p[i].x+p[i+1].x)/2,y:(p[i].y+p[i+1].y)/2}:p[i]||p[i+1]
  const hip=mid(23),shoulder=mid(11)
  const body=hip&&shoulder?Math.hypot(hip.x-shoulder.x,hip.y-shoulder.y):0
  const lean=body>8?Math.abs(Math.atan2(shoulder.x-hip.x,hip.y-shoulder.y)*180/Math.PI):null
- const legs=body>8&&p[27]&&p[28]?(p[27].y-p[28].y)/body:null
- const spread=body>8&&p[27]&&p[28]?Math.abs(p[27].x-p[28].x)/body:null
+ const pairPts=p[27]&&p[28]?[p[27],p[28]]:p[25]&&p[26]?[p[25],p[26]]:p[15]&&p[16]?[p[15],p[16]]:null
+ const legs=body>8&&pairPts?(pairPts[0].y-pairPts[1].y)/body:null
+ const spread=body>8&&pairPts?Math.abs(pairPts[0].x-pairPts[1].x)/body:null
  const hipY=body>8&&hip?hip.y/body:null
  const angles=triplets.flatMap(ids=>[0,1].map(side=>angle(...ids.map(i=>p[i+side]))))
  const plank=mean([angle(p[11],p[23],p[27]),angle(p[12],p[24],p[28])].filter(Number.isFinite))
