@@ -5,12 +5,23 @@ const show=(s,b)=>id(s).hidden=!b,txt=(s,x)=>id(s).textContent=x,click=(s,f)=>id
 const fmt=(n,u='')=>Number.isFinite(n)?Math.round(n)+u:'—'
 const time=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':')
 const PROFILES={
- run:{name:'วิ่ง'},
- squat:{name:'สควอท',tip:'ตั้งกล้องด้านข้างระดับสะโพก ให้เห็นศีรษะถึงเท้า ย่อเข่าให้สะโพกต่ำกว่าหรือระดับเข่า',primaryLbl:'มุมเข่า',formLbl:'โน้มตัว'},
- pushup:{name:'วิดพื้น',tip:'ตั้งกล้องด้านข้างระดับพื้น ให้เห็นศีรษะถึงปลายเท้า รักษาลำตัวตรงขณะงอศอก',primaryLbl:'มุมศอก',formLbl:'ลำตัวตรง'},
- situp:{name:'ซิทอัพ',tip:'ตั้งกล้องด้านข้างระดับพื้น ให้เห็นศีรษะ สะโพก และเข่าชัดเจน',primaryLbl:'มุมสะโพก',formLbl:'มุมเข่า'},
- pullup:{name:'ดึงข้อ',tip:'ตั้งกล้องด้านหน้าหรือด้านหลัง ให้เห็นบาร์ ศีรษะ ไหล่ และข้อศอกชัดเจน',primaryLbl:'มุมศอก',formLbl:'โน้มตัว'}
+ run:{name:'วิ่ง',engine:'run'},
+ squat:{name:'สควอท',engine:'squat',tip:'ตั้งกล้องด้านข้างระดับสะโพก ให้เห็นศีรษะถึงเท้า ย่อเข่าให้สะโพกต่ำกว่าหรือระดับเข่า',primaryLbl:'มุมเข่า',formLbl:'โน้มตัว'},
+ pushup:{name:'วิดพื้น',engine:'pushup',tip:'ตั้งกล้องด้านข้างระดับพื้น ให้เห็นศีรษะถึงปลายเท้า รักษาลำตัวตรงขณะงอศอก',primaryLbl:'มุมศอก',formLbl:'ลำตัวตรง'},
+ situp:{name:'ซิทอัพ',engine:'situp',tip:'ตั้งกล้องด้านข้างระดับพื้น ให้เห็นศีรษะ สะโพก และเข่าชัดเจน',primaryLbl:'มุมสะโพก',formLbl:'มุมเข่า'},
+ pullup:{name:'ดึงข้อ',engine:'pullup',tip:'ตั้งกล้องด้านหน้าหรือด้านหลัง ให้เห็นบาร์ ศีรษะ ไหล่ และข้อศอกชัดเจน',primaryLbl:'มุมศอก',formLbl:'โน้มตัว'}
 }
+const profKey='stride.profiles.v1'
+function loadCustomProfiles(){try{return JSON.parse(localStorage.getItem(profKey)||'[]')}catch{return []}}
+function saveCustomProfiles(list){localStorage.setItem(profKey,JSON.stringify(list))}
+function getProfileDef(p){
+ if(PROFILES[p])return PROFILES[p]
+ const c=loadCustomProfiles().find(x=>x.id===p)
+ if(!c)return PROFILES.run
+ const base=PROFILES[c.engine]||PROFILES.squat
+ return {name:c.name,engine:c.engine,tip:'ตั้งกล้องให้นิ่ง เห็นเต็มตัวชัดเจนสำหรับ '+c.name,primaryLbl:base.primaryLbl||'ระยะก้าว',formLbl:base.formLbl||'โน้มตัว'}
+}
+const activeEngine=()=>getProfileDef(profile).engine
 let ai,epoch=0,state='home',facing='environment',url,rec,style=0,steps,data,liveBuf=[],chartMetric='all',report,source,profile='run',mode,view,last,stamp=0,raf,current,duration,hasCamera,currentUser=''
 const userKey='stride.user.v1'
 function page(s){
@@ -18,16 +29,48 @@ function page(s){
  show('menu',s!=='session');show('userBadge',!!currentUser&&s!=='session')
  document.body.classList.remove('big');window.scrollTo(0,0)
 }
+function renderCustomProfiles(){
+ const box=id('profileList'),list=loadCustomProfiles()
+ box.querySelectorAll('[data-custom]').forEach(x=>x.remove())
+ const sel=id('lbFilter'),curFilter=sel.value
+ sel.querySelectorAll('[data-custom]').forEach(x=>x.remove())
+ for(const c of list){
+  const b=document.createElement('button');b.dataset.p=c.id;b.dataset.custom='1'
+  b.textContent=c.icon+' '+c.name
+  const del=document.createElement('span');del.className='prof-del';del.textContent='×';del.title='ลบโปรไฟล์'
+  del.onclick=ev=>{ev.stopPropagation();saveCustomProfiles(loadCustomProfiles().filter(x=>x.id!==c.id));if(profile===c.id)profile='run';renderCustomProfiles();setup()}
+  b.append(del);box.append(b)
+  const opt=document.createElement('option');opt.value=c.name;opt.textContent=c.name;opt.dataset.custom='1';sel.append(opt)
+ }
+ if([...sel.options].some(o=>o.value===curFilter))sel.value=curFilter
+ bindButtons()
+}
+function bindButtons(){
+ for(const g of ['.tabs','.profiles','.modes','.views'])for(const b of document.querySelectorAll(g+' button'))b.onclick=()=>{
+  $(g+' .on')?.classList.remove('on');b.classList.add('on');setup()
+ }
+}
 function setup(){
- source=$('.tabs .on').textContent;profile=$('.profiles .on').dataset.p;mode=$('.modes .on').textContent;view=$('.views .on').textContent
+ source=$('.tabs .on').textContent;profile=$('.profiles .on')?.dataset.p||'run';mode=$('.modes .on').textContent;view=$('.views .on').textContent
  show('runModes',profile==='run')
  $('#open span').textContent=source==='กล้องสด'?'เปิดกล้อง':'เลือกวิดีโอ'
- txt('tip',profile!=='run'?PROFILES[profile].tip:mode==='สนามจริง'?'ตั้งกล้องนิ่ง ให้เห็นเต็มตัวตลอดช่วงที่วิ่งผ่าน':view==='ด้านข้าง'?'ตั้งกล้องระดับสะโพก ให้เห็นศีรษะถึงเท้า':'ตั้งกล้องตรงกลาง ให้เห็นไหล่และเท้าทั้งสองข้าง')
+ const P=getProfileDef(profile)
+ txt('tip',profile!=='run'?P.tip:mode==='สนามจริง'?'ตั้งกล้องนิ่ง ให้เห็นเต็มตัวตลอดช่วงที่วิ่งผ่าน':view==='ด้านข้าง'?'ตั้งกล้องระดับสะโพก ให้เห็นศีรษะถึงเท้า':'ตั้งกล้องตรงกลาง ให้เห็นไหล่และเท้าทั้งสองข้าง')
 }
-for(const g of ['.tabs','.profiles','.modes','.views'])for(const b of document.querySelectorAll(g+' button'))b.onclick=()=>{
- $(g+' .on').classList.remove('on');b.classList.add('on');setup()
-}
-setup()
+click('addProfBtn',()=>{show('customProfBox',id('customProfBox').hidden);id('cpName').focus()})
+click('cpCancel',()=>show('customProfBox',false))
+click('cpSave',()=>{
+ const name=id('cpName').value.trim();if(!name){id('cpName').focus();return}
+ const newProf={id:'custom_'+Date.now(),name,icon:id('cpIcon').value,engine:id('cpMode').value}
+ saveCustomProfiles([...loadCustomProfiles(),newProf])
+ id('cpName').value='';show('customProfBox',false)
+ renderCustomProfiles()
+ $('.profiles .on')?.classList.remove('on')
+ const btn=id('profileList').querySelector('[data-p="'+newProf.id+'"]')
+ if(btn)btn.classList.add('on')
+ setup()
+})
+renderCustomProfiles();setup()
 async function load(){
  if(!ai)ai=(async()=>{
   const {FilesetResolver,PoseLandmarker}=await import('./vendor/vision.js')
@@ -41,7 +84,7 @@ function reset(){
  epoch++;cancelAnimationFrame(raf);state='home';v.pause()
  if(rec?.state==='recording')rec.stop()
  stopCamera();v.removeAttribute('src');v.load();if(url)URL.revokeObjectURL(url);url=null
- screen.width=1;data=[];liveBuf=[];current=null;style=0;duration=0;last=-1;steps=profile==='run'?new Steps():new Reps(profile);clearLive()
+ screen.width=1;data=[];liveBuf=[];current=null;style=0;duration=0;last=-1;steps=activeEngine()==='run'?new Steps():new Reps(activeEngine());clearLive()
 }
 function clearLive(){const c=id('liveChart').getContext('2d');c.clearRect(0,0,600,150)}
 for(const b of document.querySelectorAll('#chartTabs button'))b.onclick=()=>{
@@ -59,8 +102,8 @@ function fail(message){
 async function start(file){
  reset();const e=epoch;page('session');state='loading';hasCamera=!file
  for(const x of ['results','controls','playback','download'])show(x,false)
- const isRun=profile==='run',P=PROFILES[profile]
- txt('mode',(isRun?mode:P.name)+' • '+view)
+ const isRun=activeEngine()==='run',P=getProfileDef(profile)
+ txt('mode',(profile==='run'?mode:P.name)+' • '+view)
  txt('lblCad',isRun?'ก้าว/นาที':'ครั้ง/นาที');txt('lblCount',isRun?'จำนวนก้าว':'จำนวนครั้ง')
  txt('lblStride',isRun?'ระยะก้าว (ซม.)':P.primaryLbl);txt('lean',isRun?(view==='ด้านข้าง'?'โน้มตัว':'เอียงลำตัว'):'จุดลึกสุด')
  txt('lblBounce',isRun?'เด้งตัว (ซม.)':P.formLbl);txt('lblSym','สมดุล ซ/ข')
@@ -94,15 +137,16 @@ function detect(){
 }
 function zone(r){
  if(r==null)return ''
- if(profile!=='run')return r<15?'ช้า':r<=30?'จังหวะดี':'เร็ว'
+ if(activeEngine()!=='run')return r<15?'ช้า':r<=30?'จังหวะดี':'เร็ว'
  return r<150?'เบา':r<170?'ปานกลาง':r<=185?'ดีเยี่ยม':'เร็วมาก'
 }
 function display(m,rate,extra={}){
- current=m;draw(screen,m,style,view==='ด้านข้าง'||profile!=='run')
- txt('warning',m.full?'':m.hip?'เห็นร่างกายไม่ครบหรือขาถูกบัง':profile==='run'?'ไม่พบผู้วิ่งเต็มตัว':'ไม่พบร่างกายชัดเจน')
+ const isRun=activeEngine()==='run'
+ current=m;draw(screen,m,style,view==='ด้านข้าง'||!isRun)
+ txt('warning',m.full?'':m.hip?'เห็นร่างกายไม่ครบหรือขาถูกบัง':isRun?'ไม่พบผู้วิ่งเต็มตัว':'ไม่พบร่างกายชัดเจน')
  txt('cad',fmt(rate));txt('cadZone',extra.quality||zone(rate))
  txt('stepCount',extra.count??0)
- if(profile==='run'){
+ if(isRun){
   txt('strideLen',fmt(extra.stride));txt('tilt',fmt(m.lean,'°'));txt('bounce',fmt(extra.bounce))
  }else{
   txt('strideLen',fmt(extra.stride,'°'));txt('tilt',fmt(extra.peak,'°'));txt('bounce',fmt(extra.bounce,'°'))
@@ -118,9 +162,10 @@ function drawLive(now){
  c.textAlign='left';c.fillText(time(t0),padL,H-3)
  c.textAlign='right';c.fillText(time(t1),W-padR,H-3)
  const pts=liveBuf.filter(x=>x.t>=t0)
+ const isRun=activeEngine()==='run'
  const hasAny=pts.some(x=>x.rate!=null||x.stride!=null||x.swing!=null||x.bounce!=null||x.primary!=null||x.form!=null)
- if(!hasAny){c.textAlign='center';c.fillStyle='#788088';c.fillText(profile==='run'?'ขยับตัวหรือเริ่มวิ่งเพื่อดูกราฟเรียลไทม์':'เริ่มท่าทางเพื่อดูกราฟมุมและจังหวะ',padL+pw/2,padT+ph/2+4);return}
- const series=profile==='run'?{
+ if(!hasAny){c.textAlign='center';c.fillStyle='#788088';c.fillText(isRun?'ขยับตัวหรือเริ่มวิ่งเพื่อดูกราฟเรียลไทม์':'เริ่มท่าทางเพื่อดูกราฟมุมและจังหวะ',padL+pw/2,padT+ph/2+4);return}
+ const series=isRun?{
   cad:{get:x=>x.rate,min:110,max:210,color:'#c2ff2e',unit:''},
   stride:{get:x=>x.stride??x.swing,min:0,max:160,color:'#28e6ff',unit:' ซม.'},
   bounce:{get:x=>x.bounce,min:0,max:25,color:'#ffb84d',unit:' ซม.'}
@@ -157,7 +202,7 @@ function loop(){
   try{
    const m=detect(),elapsed=state==='record'?Math.max(0,t-origin):t
    const ref=state==='review'?closest(t):null
-   if(profile==='run'){
+   if(activeEngine()==='run'){
     const rate=state==='review'?ref?.rate:steps.add(elapsed,m.legs,m.spread,m.hipY)
     const stride=state==='review'?ref?.stride:steps.strideCm()
     const bounce=state==='review'?ref?.bounce:steps.bounceCm()
@@ -208,7 +253,7 @@ click('record',()=>{
   }
   rec.start(1000)
  }catch{rec=null}
- origin=v.currentTime;steps=profile==='run'?new Steps():new Reps(profile);liveBuf=[];clearLive();state='record';id('flip').disabled=true;id('record').className='stop';id('record').setAttribute('aria-label','หยุดบันทึก')
+ origin=v.currentTime;steps=activeEngine()==='run'?new Steps():new Reps(activeEngine());liveBuf=[];clearLive();state='record';id('flip').disabled=true;id('record').className='stop';id('record').setAttribute('aria-label','หยุดบันทึก')
  txt('status',rec?'กำลังบันทึก • กดอีกครั้งเพื่อหยุด':'เครื่องนี้บันทึกเฉพาะข้อมูล ไม่มีวิดีโอย้อนหลัง')
 })
 v.onended=()=>{if(state==='analyze')finish();else if(state==='review')txt('play','▶ เล่น')}
@@ -224,14 +269,14 @@ function finish(){
  show('playback',!!url);show('results',true);last=-1
  if(url){v.pause();v.currentTime=0;id('seek').max=duration;id('seek').value=0;txt('play','▶ เล่น');loop()}
  txt('status',url?'ย้อนดู • เลื่อนทีละตัวอย่างที่วิเคราะห์':'สรุปจากข้อมูลสด')
- const valid=data.filter(x=>x.full).length
+ const valid=data.filter(x=>x.full).length,isRun=activeEngine()==='run',P=getProfileDef(profile)
  const avg=f=>mean(data.map(f).filter(Number.isFinite))
- const modeName=profile==='run'?mode:PROFILES[profile].name
+ const modeName=profile==='run'?mode:P.name
  report={user:currentUser||'ไม่ระบุชื่อ',date:new Date().toLocaleString('th-TH'),mode:modeName,view,duration,valid,total:data.length,rate:avg(x=>x.rate),stride:avg(x=>x.stride),bounce:avg(x=>x.bounce),sym:avg(x=>x.sym),primary:avg(x=>x.primary),peak:mean(steps.peaks||[]),form:avg(x=>x.form),lean:avg(x=>x.lean),angles:Array.from({length:8},(_,i)=>avg(x=>x.angles[i])),steps:steps.count}
  txt('resTitle','สรุปผลการฝึก • '+modeName)
- txt('summary',profile==='run'?(fmt(report.rate)+' ก้าว/นาที • '+(valid?steps.count:'—')+' ก้าวโดยประมาณ'):(steps.count+' ครั้ง • '+fmt(report.rate)+' ครั้ง/นาที'))
- if(!valid||report.rate==null)txt('status',!valid?'ไม่พบภาพเต็มตัวชัดเจน ลองจัดกล้องใหม่':profile==='run'?'ยังจับจังหวะก้าวต่อเนื่องไม่ได้':'บันทึกเสร็จสิ้น • ดูสถิติและกราฟด้านล่าง')
- const cards=profile==='run'?[
+ txt('summary',isRun?(fmt(report.rate)+' ก้าว/นาที • '+(valid?steps.count:'—')+' ก้าวโดยประมาณ'):(steps.count+' ครั้ง • '+fmt(report.rate)+' ครั้ง/นาที'))
+ if(!valid||report.rate==null)txt('status',!valid?'ไม่พบภาพเต็มตัวชัดเจน ลองจัดกล้องใหม่':isRun?'ยังจับจังหวะก้าวต่อเนื่องไม่ได้':'บันทึกเสร็จสิ้น • ดูสถิติและกราฟด้านล่าง')
+ const cards=isRun?[
   [fmt(report.rate),'ความถี่เฉลี่ย (ก้าว/นาที)'],
   [steps.count,'จำนวนก้าวทั้งหมด'],
   [fmt(report.stride,' ซม.'),'ระยะก้าวเฉลี่ย'],
@@ -241,14 +286,14 @@ function finish(){
  ]:[
   [steps.count,'จำนวนครั้งทั้งหมด'],
   [fmt(report.rate),'ความเร็วเฉลี่ย (ครั้ง/นาที)'],
-  [fmt(report.primary,'°'),PROFILES[profile].primaryLbl+'เฉลี่ย'],
+  [fmt(report.primary,'°'),P.primaryLbl+'เฉลี่ย'],
   [fmt(mean(steps.peaks||[]),'°'),'จุดลึกสุดเฉลี่ย'],
-  [fmt(report.form,'°'),PROFILES[profile].formLbl+'เฉลี่ย'],
+  [fmt(report.form,'°'),P.formLbl+'เฉลี่ย'],
   [fmt(report.sym,'%'),'สมดุลซ้าย-ขวา']
  ]
  id('resCards').innerHTML=cards.map(([v,l])=>'<div><strong>'+v+'</strong><span>'+l+'</span></div>').join('')
- const extraInfo=profile==='run'?' • ระยะก้าวเฉลี่ย '+fmt(report.stride,' ซม.')+' • เด้งตัวเฉลี่ย '+fmt(report.bounce,' ซม.'):' • มุมต่ำสุดเฉลี่ย '+fmt(mean(steps.peaks||[]),'°')
- id('angles').innerHTML='<p>เห็นเต็มตัว '+valid+' / '+data.length+' ตัวอย่าง • โน้มตัวเฉลี่ย '+fmt(report.lean,'°')+extraInfo+'</p>'+(view==='ด้านข้าง'||profile!=='run'?table('มุมเฉลี่ย','ซ้าย','ขวา',joints.map((j,i)=>[j,...report.angles.slice(i*2,i*2+2).map(n=>fmt(n,'°'))])):'<p>ใช้มุมด้านข้างหากต้องการวัดการงอข้อ</p>')
+ const extraInfo=isRun?' • ระยะก้าวเฉลี่ย '+fmt(report.stride,' ซม.')+' • เด้งตัวเฉลี่ย '+fmt(report.bounce,' ซม.'):' • มุมต่ำสุดเฉลี่ย '+fmt(mean(steps.peaks||[]),'°')
+ id('angles').innerHTML='<p>เห็นเต็มตัว '+valid+' / '+data.length+' ตัวอย่าง • โน้มตัวเฉลี่ย '+fmt(report.lean,'°')+extraInfo+'</p>'+(view==='ด้านข้าง'||!isRun?table('มุมเฉลี่ย','ซ้าย','ขวา',joints.map((j,i)=>[j,...report.angles.slice(i*2,i*2+2).map(n=>fmt(n,'°'))])):'<p>ใช้มุมด้านข้างหากต้องการวัดการงอข้อ</p>')
  graph();txt('save','บันทึกผล (เครื่อง + Firebase)');txt('cloudNote','');id('save').disabled=!data.some(x=>x.lean!=null||x.primary!=null||x.rate!=null)
 }
 function table(a,b,c,rows){return '<table><tr><th>'+a+'</th><th>'+b+'</th><th>'+c+'</th></tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table>'}
@@ -286,7 +331,7 @@ function drawChartCard(container,title,unit,lines){
 }
 function graph(){
  const box=id('resGraphs');box.innerHTML=''
- const isRun=profile==='run'
+ const isRun=activeEngine()==='run',P=getProfileDef(profile)
  const specs=isRun?[
   ['ความถี่ก้าว (ก้าว/นาที)','',[{get:x=>x.rate,color:'#c2ff2e'}]],
   ['ระยะก้าว (ซม.)',' ซม.',[{get:x=>x.stride,color:'#28e6ff'}]],
@@ -296,8 +341,8 @@ function graph(){
   ['มุมเข่า ซ้าย (ฟ้า) vs ขวา (เขียว)','°',[{get:x=>x.angles[4],color:'#28e6ff'},{get:x=>x.angles[5],color:'#c2ff2e'}]]
  ]:[
   ['ความเร็วการทำท่า (ครั้ง/นาที)','',[{get:x=>x.rate,color:'#c2ff2e'}]],
-  [PROFILES[profile].primaryLbl+' (°)','°',[{get:x=>x.primary,color:'#28e6ff'}]],
-  [PROFILES[profile].formLbl+' (°)','°',[{get:x=>x.form,color:'#ffb84d'}]],
+  [P.primaryLbl+' (°)','°',[{get:x=>x.primary,color:'#28e6ff'}]],
+  [P.formLbl+' (°)','°',[{get:x=>x.form,color:'#ffb84d'}]],
   ['ความสมดุลซ้าย-ขวา (%)','%',[{get:x=>x.sym,color:'#ff6b9d'}]],
   ['มุมศอก ซ้าย (ฟ้า) vs ขวา (เขียว)','°',[{get:x=>x.angles[0],color:'#28e6ff'},{get:x=>x.angles[1],color:'#c2ff2e'}]],
   ['มุมเข่า ซ้าย (ฟ้า) vs ขวา (เขียว)','°',[{get:x=>x.angles[4],color:'#28e6ff'},{get:x=>x.angles[5],color:'#c2ff2e'}]]

@@ -1,10 +1,10 @@
-<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c0e10"><title>Krudeaw Sport Camera analysis</title>
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c0e10"><title>ครูเดียวสปอร์ต • วิเคราะห์การออกกำลังกาย</title>
 <link rel="stylesheet" href="style.css">
 <body>
 <svg width="0" height="0" style="position:absolute"><defs>
 <g id="runner" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.2" fill="none"><circle cx="25" cy="6" r="2" fill="currentColor"/><path d="M9 17l6-7 8 3-6 10 10 4-2 10M22 14l6 5 8-5M17 23l-6 7H3"/></g></defs></svg>
 <main>
-<header><b><svg viewBox="0 0 48 38"><path fill="#c2ff2e" d="M2 9L47 2 32 26l2-10L0 36 20 13Z"/></svg>Krudeaw Sport Camera analysis</b><div class="hright"><button id="userBadge" hidden></button><button id="menu" aria-label="ประวัติและวิธีใช้">☰</button></div></header>
+<header><b><svg viewBox="0 0 48 38"><path fill="#c2ff2e" d="M2 9L47 2 32 26l2-10L0 36 20 13Z"/></svg>ครูเดียวสปอร์ต</b><div class="hright"><button id="userBadge" hidden></button><button id="menu" aria-label="ประวัติและวิธีใช้">☰</button></div></header>
 <section id="login">
 <h1>เข้าสู่ระบบ</h1>
 <p>ใส่ชื่อของคุณเพื่อเริ่มบันทึกสถิติและจัดอันดับ</p>
@@ -17,8 +17,13 @@
 <section id="home" hidden>
 <h1>ตั้งค่าการฝึก</h1>
 <div class="tabs"><button class="on">กล้องสด</button><button>วิดีโอ</button></div>
-<h2>โปรไฟล์</h2>
-<div class="profiles">
+<div class="prof-head"><h2>โปรไฟล์</h2><button id="addProfBtn" type="button">+ เพิ่มกีฬาเอง</button></div>
+<div id="customProfBox" hidden>
+<input id="cpName" type="text" placeholder="ชื่อกีฬา/ท่าฝึก เช่น แบดมินตัน, กระโดดเชือก" maxlength="24">
+<div class="cp-row"><select id="cpIcon" aria-label="ไอคอน"><option value="🏅">🏅 กีฬา</option><option value="🏸">🏸 แบดมินตัน</option><option value="🥊">🥊 มวย</option><option value="⚽">⚽ ฟุตบอล</option><option value="🏀">🏀 บาส</option><option value="🚴">🚴 ปั่นจักรยาน</option><option value="🤸">🤸 ยิมนาสติก</option></select><select id="cpMode" aria-label="รูปแบบวิเคราะห์"><option value="run">จับจังหวะก้าว/ขา</option><option value="squat">นับครั้ง (มุมเข่า)</option><option value="pushup">นับครั้ง (มุมศอก)</option><option value="situp">นับครั้ง (มุมสะโพก)</option></select></div>
+<div class="line"><button class="primary" id="cpSave" type="button">บันทึกโปรไฟล์</button><button id="cpCancel" type="button">ยกเลิก</button></div>
+</div>
+<div class="profiles" id="profileList">
 <button class="on" data-p="run">🏃 วิ่ง</button>
 <button data-p="squat">🦵 สควอท</button>
 <button data-p="pushup">💪 วิดพื้น</button>
